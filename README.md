@@ -15,7 +15,9 @@ FLAG='CTF{...}' uv run the-house-always-wins
 uv run pytest
 
 # Run the exploit (you need to start a server in the background)
-uv run --with z3-solver python scripts/exploit.py
+uv run --with z3-solver python scripts/exploit_z3.py
+# or the z3-free alternative
+uv run python scripts/exploit_gf2.py
 ```
 
 Sessions live in memory, so restarting the server clears them.
@@ -69,7 +71,7 @@ Counting it up:
 | Spins | Draws | Leaked bits | Enough for 128 bits of state?                    |
 | ----- | ----- | ----------- | ------------------------------------------------ |
 | 2     | 10    | 120         | No, fewer equations than unknowns                |
-| 3     | 15    | 180         | Yes (what [exploit.py](scripts/exploit.py) uses) |
+| 3     | 15    | 180         | Yes (what [exploit_z3.py](scripts/exploit_z3.py) uses) |
 
 Three spins cost €3 out of the €100 start balance.
 
@@ -82,14 +84,18 @@ Three spins cost €3 out of the €100 start balance.
 
 ### Side effect: an alternative solve
 
-Dropping the addition makes the generator fully linear over GF(2). Players who know this can skip z3 entirely: build the 180×128 bit matrix and solve it with Gaussian elimination. That's an accepted solution; it needs the same insight about how many bits leak per spin.
+Dropping the addition makes the generator fully linear over GF(2). Players who know this can skip z3 entirely: build the 180×128 bit matrix and solve it with Gaussian elimination. That's an accepted solution; it needs the same insight about how many bits leak per spin. A complete version is [scripts/exploit_gf2.py](scripts/exploit_gf2.py). It has no dependencies beyond the standard library:
+
+```sh
+uv run python scripts/exploit_gf2.py http://127.0.0.1:8000
+```
 
 ## Intended solution
 
-The reference solve is [scripts/exploit.py](scripts/exploit.py):
+The reference solve is [scripts/exploit_z3.py](scripts/exploit_z3.py):
 
 ```sh
-uv run --with z3-solver python scripts/exploit.py http://127.0.0.1:8000
+uv run --with z3-solver python scripts/exploit_z3.py http://127.0.0.1:8000
 ```
 
 1. **Read the source.** Spot the xorshift128 in `HouseRNG`, that a stop is the top 12 bits of a draw (`random_draw >> (64 - STRIP_INDEX_BIT_COUNT)`), and that each spin draws once per reel, left to right.
