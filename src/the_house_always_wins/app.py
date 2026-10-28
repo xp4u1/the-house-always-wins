@@ -13,9 +13,9 @@ import uuid
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, StrictInt
 
+from the_house_always_wins.payout import spin_payout_cents
 from the_house_always_wins.random_number_generator import HouseRNG
 from the_house_always_wins.symbols import (
-    PAYOUTS,
     REEL_COUNT,
     STRIP,
     STRIP_INDEX_BIT_COUNT,
@@ -116,7 +116,7 @@ def create_session():
 
 @app.post("/api/slot/{session_id}")
 def spin_reels(session_id: str):
-    """Spin the reels once and pay out if the centre payline matches.
+    """Spin the reels once and pay out every winning payline (top, middle, bottom).
 
     Each reel takes one draw. The high bits of the draw select the stop, and the player
     sees a column of VISIBLE_ROWS_PER_REEL symbols starting at that stop.
@@ -140,7 +140,6 @@ def spin_reels(session_id: str):
 
         generator = session.random_number_generator
         reel_columns = []
-        centre_symbols = []
         for _ in range(REEL_COUNT):
             random_draw = generator.next()
             stop_index = random_draw >> (64 - STRIP_INDEX_BIT_COUNT)
@@ -149,12 +148,9 @@ def spin_reels(session_id: str):
                 for row_offset in range(VISIBLE_ROWS_PER_REEL)
             ]
             reel_columns.append(column)
-            centre_symbols.append(column[VISIBLE_ROWS_PER_REEL // 2])
 
-        win_cents = 0
-        if len(set(centre_symbols)) == 1:
-            win_cents = SPIN_COST_CENTS * PAYOUTS[centre_symbols[0]]
-            session.balance_cents += win_cents
+        win_cents = spin_payout_cents(reel_columns, SPIN_COST_CENTS)
+        session.balance_cents += win_cents
         return {
             "reels": reel_columns,
             "win": win_cents,

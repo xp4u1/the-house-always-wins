@@ -9,9 +9,6 @@ exposed, only symbols.
 
 The alphabet has 16 symbols and the window is 3 rows, so the strip has 16 ** 3 = 4096
 virtual stops, and a 12-bit stop index addresses it exactly.
-
-The paytable pays for three of a kind on the centre payline and is tuned for an
-approximately 8% house edge.
 """
 
 SYMBOLS = [
