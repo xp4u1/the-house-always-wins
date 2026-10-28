@@ -86,7 +86,7 @@ PAYOUTS = {
 SPIN_COST = 100  # cents
 TABLE_LIMIT = 500_000  # cents, €5,000
 START_BALANCE = 10_000  # cents, €100
-FLAG_THRESHOLD = 1_000_000  # cents, €10,000
+FLAG_THRESHOLD = 1_000_000_000  # cents, €1,000,000
 FLAG = os.environ.get("FLAG", "CTF{dev_flag}")
 
 # shortcut: in-memory state, single process only, move to Redis before running multiple workers
@@ -196,5 +196,5 @@ def vip(session_id: str):
     with lock:
         s = get_session(session_id)
         if s.balance < FLAG_THRESHOLD:
-            raise HTTPException(403, "VIP only: reach €10,000")
+            raise HTTPException(403, "VIP only: reach €1,000,000")
         return {"flag": FLAG}
