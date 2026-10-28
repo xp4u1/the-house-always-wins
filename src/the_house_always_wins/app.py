@@ -1,4 +1,11 @@
-import hashlib
+"""FastAPI application for the House's slot and roulette machines.
+
+Players open a session, spin the reels and place roulette bets. Reaching the VIP
+threshold returns the flag. All money is in cents. Reel symbols and the public strip
+live in `symbols`, and the random number generator lives in
+`random_number_generator`.
+"""
+
 import os
 import threading
 import uuid
@@ -6,128 +13,70 @@ import uuid
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, StrictInt
 
-MASK = (1 << 64) - 1
+from the_house_always_wins.random_number_generator import HouseRNG
+from the_house_always_wins.symbols import (
+    PAYOUTS,
+    REEL_COUNT,
+    STRIP,
+    STRIP_INDEX_BIT_COUNT,
+    STRIP_LENGTH,
+    SYMBOLS,
+    VISIBLE_ROWS_PER_REEL,
+)
 
-# --- Virtual reel strip -------------------------------------------------------
-# A real slot reel is a fixed strip of "virtual stops". The machine shows a
-# window of several symbols per reel (the payline plus the rows above/below), and
-# the strip is public (printed on the glass / in the paytable). We build the strip
-# as a de Bruijn sequence over SYMBOLS so that every WINDOW-long run of symbols
-# occurs exactly once: seeing the visible window therefore identifies the exact
-# stop. No number or float is ever exposed -- only symbols.
-SYMBOLS = [
-    "🍒",
-    "🍋",
-    "🍊",
-    "🍉",
-    "🍇",
-    "🔔",
-    "⭐",
-    "✨",
-    "🍀",
-    "🃏",
-    "👑",
-    "🪙",
-    "💵",
-    "💰",
-    "💎",
-    "7️⃣",
-]  # 16 symbols
-WINDOW = 3  # rows visible per reel
-REELS = 5  # reels per spin
-
-
-def _de_bruijn(k: int, n: int) -> list[int]:
-    a = [0] * k * n
-    seq: list[int] = []
-
-    def db(t: int, p: int) -> None:
-        if t > n:
-            if n % p == 0:
-                seq.extend(a[1 : p + 1])
-        else:
-            a[t] = a[t - p]
-            db(t + 1, p)
-            for j in range(a[t - p] + 1, k):
-                a[t] = j
-                db(t + 1, t)
-
-    db(1, 1)
-    return seq
-
-
-# STRIP is a sequence of symbol indices; len == len(SYMBOLS) ** WINDOW (a power of
-# two when len(SYMBOLS) is), so `rng.next() % STRIP_LEN` is an unbiased stop index.
-_STRIP_IDX = _de_bruijn(len(SYMBOLS), WINDOW)
-STRIP = [SYMBOLS[i] for i in _STRIP_IDX]
-STRIP_LEN = len(STRIP)  # 16**3 = 4096 virtual stops
-STRIP_BITS = STRIP_LEN.bit_length() - 1  # 12 bits; requires len(SYMBOLS) a power of 2
-assert (1 << STRIP_BITS) == STRIP_LEN, "len(SYMBOLS) must be a power of two"
-
-# Paytable: three-of-a-kind on the centre payline, tuned for ~8% house edge.
-PAYOUTS = {
-    "🍒": 5,
-    "🍋": 5,
-    "🍊": 6,
-    "🍉": 8,
-    "🍇": 10,
-    "🔔": 10,
-    "⭐": 15,
-    "✨": 15,
-    "🍀": 20,
-    "🃏": 25,
-    "👑": 30,
-    "🪙": 35,
-    "💵": 40,
-    "💰": 50,
-    "💎": 75,
-    "7️⃣": 100,
-}
-SPIN_COST = 100  # cents
-TABLE_LIMIT = 500_000  # cents, €5,000
-START_BALANCE = 10_000  # cents, €100
-FLAG_THRESHOLD = 1_000_000_000  # cents, €1,000,000
+SPIN_COST_CENTS = 100
+TABLE_LIMIT_CENTS = 500_000
+START_BALANCE_CENTS = 10_000
+FLAG_THRESHOLD_CENTS = 1_000_000_000
 FLAG = os.environ.get("FLAG", "CTF{dev_flag}")
+ROULETTE_POCKET_COUNT = 37
+ROULETTE_PAYOUT_MULTIPLIER = 36
 
-# shortcut: in-memory state, single process only, move to Redis before running multiple workers
 sessions: dict[str, "Session"] = {}
-lock = threading.Lock()
-
-
-class HouseRNG:
-    def __init__(self, seed: bytes):
-        h = hashlib.sha256(seed).digest()
-        self.s0 = int.from_bytes(h[:8], "little") or 1
-        self.s1 = int.from_bytes(h[8:16], "little") or 2
-
-    def next(self) -> int:
-        s1, s0 = self.s0, self.s1
-        self.s0 = s0
-        s1 ^= (s1 << 23) & MASK
-        s1 ^= s1 >> 17
-        s1 ^= s0
-        s1 ^= s0 >> 26
-        self.s1 = s1
-        # Plain xorshift128 output (no "+"): every output bit is linear in the
-        # state, so z3 can invert it. shortcut: linear generator, not secure, keep for CTF only
-        return s1
+session_lock = threading.Lock()
 
 
 class Session:
+    """Per-player state: a private random number generator and the balance in cents.
+
+    Attributes:
+        random_number_generator: Generator seeded from the operating system's entropy.
+        balance_cents: Credit available to the player, in cents.
+    """
+
     def __init__(self):
-        self.rng = HouseRNG(os.urandom(16))
-        self.balance = START_BALANCE
+        """Create a session with a fresh generator and the starting balance."""
+        self.random_number_generator = HouseRNG(os.urandom(16))
+        self.balance_cents = START_BALANCE_CENTS
 
 
-class BetIn(BaseModel):
-    bet: StrictInt = Field(ge=1, le=TABLE_LIMIT)
-    number: StrictInt = Field(ge=0, le=36)
+class RouletteBetRequest(BaseModel):
+    """Request body for a roulette bet.
+
+    Attributes:
+        bet: Stake in cents, between 1 and TABLE_LIMIT_CENTS.
+        number: Pocket to bet on, between 0 and ROULETTE_POCKET_COUNT - 1.
+    """
+
+    bet: StrictInt = Field(ge=1, le=TABLE_LIMIT_CENTS)
+    number: StrictInt = Field(ge=0, le=ROULETTE_POCKET_COUNT - 1)
 
 
 app = FastAPI()
 
 
 def get_session(session_id: str) -> Session:
+    """Look up a session by its id.
+
+    Args:
+        session_id: The id returned by `create_session`.
+
+    Returns:
+        The matching session.
+
+    Raises:
+        HTTPException: 404 if no session has this id.
+    """
     session = sessions.get(session_id)
     if session is None:
         raise HTTPException(404, "unknown session")
@@ -135,66 +84,134 @@ def get_session(session_id: str) -> Session:
 
 
 @app.get("/api/strip")
-def strip():
-    # The reel strip is public, like the glass on a cabinet.
-    return {"symbols": SYMBOLS, "strip": STRIP, "window": WINDOW, "reels": REELS}
+def get_reel_strip():
+    """Publish the reel symbols and the strip, so players can decode the visible window.
+
+    The reel strip is public, like the glass on a cabinet.
+
+    Returns:
+        A dict with the `symbols`, the full `strip`, the `window` height in rows and the
+        `reels` count.
+    """
+    return {
+        "symbols": SYMBOLS,
+        "strip": STRIP,
+        "window": VISIBLE_ROWS_PER_REEL,
+        "reels": REEL_COUNT,
+    }
 
 
 @app.post("/api/session")
 def create_session():
+    """Open a new player session.
+
+    Returns:
+        A dict with the new `session_id` and the starting `balance`.
+    """
     session_id = uuid.uuid4().hex
-    with lock:
+    with session_lock:
         sessions[session_id] = Session()
-    return {"session_id": session_id, "balance": START_BALANCE}
+    return {"session_id": session_id, "balance": START_BALANCE_CENTS}
 
 
 @app.post("/api/slot/{session_id}")
-def spin(session_id: str):
-    with lock:
-        s = get_session(session_id)
-        if s.balance < SPIN_COST:
+def spin_reels(session_id: str):
+    """Spin the reels once and pay out if the centre payline matches.
+
+    Each reel takes one draw. The high bits of the draw select the stop, and the player
+    sees a column of VISIBLE_ROWS_PER_REEL symbols starting at that stop.
+
+    Args:
+        session_id: The player's session id.
+
+    Returns:
+        A dict with `reels` (one column of symbols per reel), the `win` in cents and the
+        new `balance`.
+
+    Raises:
+        HTTPException: 404 if the session is unknown, 400 if the balance cannot cover the
+            spin cost.
+    """
+    with session_lock:
+        session = get_session(session_id)
+        if session.balance_cents < SPIN_COST_CENTS:
             raise HTTPException(400, "insufficient balance")
-        s.balance -= SPIN_COST
+        session.balance_cents -= SPIN_COST_CENTS
 
-        # One draw per reel picks a stop; the player sees a WINDOW-high column.
-        # Use the HIGH bits of the draw for the stop index.
-        windows = []
-        centre = []
-        for _ in range(REELS):
-            stop = s.rng.next() >> (64 - STRIP_BITS)
-            col = [STRIP[(stop + row) % STRIP_LEN] for row in range(WINDOW)]
-            windows.append(col)
-            centre.append(col[WINDOW // 2])
+        generator = session.random_number_generator
+        reel_columns = []
+        centre_symbols = []
+        for _ in range(REEL_COUNT):
+            random_draw = generator.next()
+            stop_index = random_draw >> (64 - STRIP_INDEX_BIT_COUNT)
+            column = [
+                STRIP[(stop_index + row_offset) % STRIP_LENGTH]
+                for row_offset in range(VISIBLE_ROWS_PER_REEL)
+            ]
+            reel_columns.append(column)
+            centre_symbols.append(column[VISIBLE_ROWS_PER_REEL // 2])
 
-        win = 0
-        if len(set(centre)) == 1:
-            win = SPIN_COST * PAYOUTS[centre[0]]
-            s.balance += win
-        # `windows` is what a cabinet shows: REELS columns of WINDOW symbols each.
-        return {"reels": windows, "win": win, "balance": s.balance}
+        win_cents = 0
+        if len(set(centre_symbols)) == 1:
+            win_cents = SPIN_COST_CENTS * PAYOUTS[centre_symbols[0]]
+            session.balance_cents += win_cents
+        return {
+            "reels": reel_columns,
+            "win": win_cents,
+            "balance": session.balance_cents,
+        }
 
 
 @app.post("/api/roulette/{session_id}")
-def roulette(session_id: str, body: BetIn):
-    with lock:
-        s = get_session(session_id)
-        if body.bet > s.balance:
+def place_roulette_bet(session_id: str, body: RouletteBetRequest):
+    """Place a roulette bet and spin the wheel.
+
+    Before the result, the ball bounces a random 0 to 3 extra times. Each bounce consumes
+    one draw. The pocket is taken from the high 32 bits of the final draw.
+
+    Args:
+        session_id: The player's session id.
+        body: The stake and the pocket to bet on.
+
+    Returns:
+        A dict with the winning `pocket`, whether the bet `won` and the new `balance`.
+
+    Raises:
+        HTTPException: 404 if the session is unknown, 400 if the stake exceeds the
+            balance.
+    """
+    with session_lock:
+        session = get_session(session_id)
+        if body.bet > session.balance_cents:
             raise HTTPException(400, "insufficient balance")
-        s.balance -= body.bet
-        # ball bounce: a variable number of extra draws before the result
-        for _ in range(s.rng.next() & 3):
-            s.rng.next()
-        pocket = (s.rng.next() >> 32) % 37
+        session.balance_cents -= body.bet
+
+        generator = session.random_number_generator
+        for _ in range(generator.next() & 3):
+            generator.next()
+        pocket = (generator.next() >> 32) % ROULETTE_POCKET_COUNT
         won = pocket == body.number
         if won:
-            s.balance += body.bet * 36  # stake back plus 35:1
-        return {"pocket": pocket, "won": won, "balance": s.balance}
+            session.balance_cents += body.bet * ROULETTE_PAYOUT_MULTIPLIER
+        return {"pocket": pocket, "won": won, "balance": session.balance_cents}
 
 
 @app.get("/vip")
-def vip(session_id: str):
-    with lock:
-        s = get_session(session_id)
-        if s.balance < FLAG_THRESHOLD:
+def get_vip_flag(session_id: str):
+    """Return the flag once the session's balance reaches the VIP threshold.
+
+    Args:
+        session_id: The player's session id.
+
+    Returns:
+        A dict with the `flag`.
+
+    Raises:
+        HTTPException: 404 if the session is unknown, 403 if the balance is below the
+            threshold.
+    """
+    with session_lock:
+        session = get_session(session_id)
+        if session.balance_cents < FLAG_THRESHOLD_CENTS:
             raise HTTPException(403, "VIP only: reach €1,000,000")
         return {"flag": FLAG}
