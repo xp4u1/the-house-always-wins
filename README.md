@@ -6,18 +6,18 @@ An online casino CTF challenge. Every player gets a session with €100, a slot 
 
 ```sh
 # Install dependencies
-uv sync
+$ uv sync
 
 # Start the server
-FLAG='CTF{...}' uv run the-house-always-wins
+$ FLAG='CTF{...}' uv run the-house-always-wins
 
 # Run unit tests
-uv run pytest
+$ uv run pytest
 
 # Run the exploit (you need to start a server in the background)
-uv run --with z3-solver python scripts/exploit_z3.py
+$ uv run --with z3-solver python scripts/exploit_z3.py
 # or the z3-free alternative
-uv run python scripts/exploit_gf2.py
+$ uv run python scripts/exploit_gf2.py
 ```
 
 Sessions live in memory, so restarting the server clears them.
@@ -68,9 +68,9 @@ The state is 128 bits (`s0`, `s1`), so the player needs at least 128 independent
 
 Counting it up:
 
-| Spins | Draws | Leaked bits | Enough for 128 bits of state?                    |
-| ----- | ----- | ----------- | ------------------------------------------------ |
-| 2     | 10    | 120         | No, fewer equations than unknowns                |
+| Spins | Draws | Leaked bits | Enough for 128 bits of state?                          |
+| ----- | ----- | ----------- | ------------------------------------------------------ |
+| 2     | 10    | 120         | No, fewer equations than unknowns                      |
 | 3     | 15    | 180         | Yes (what [exploit_z3.py](scripts/exploit_z3.py) uses) |
 
 Three spins cost €3 out of the €100 start balance.
