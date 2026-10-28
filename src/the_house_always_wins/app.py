@@ -7,9 +7,82 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, StrictInt
 
 MASK = (1 << 64) - 1
-STRIP = ["🍒"] * 5 + ["🍋"] * 4 + ["🔔"] * 3 + ["🍉"] * 2 + ["7️⃣", "💎"]
-# Three-of-a-kind multipliers, tuned for roughly 8% house edge per €1 spin.
-PAYOUTS = {"🍒": 20, "🍋": 10, "🔔": 5, "🍉": 10, "7️⃣": 250, "💎": 150}
+
+# --- Virtual reel strip -------------------------------------------------------
+# A real slot reel is a fixed strip of "virtual stops". The machine shows a
+# window of several symbols per reel (the payline plus the rows above/below), and
+# the strip is public (printed on the glass / in the paytable). We build the strip
+# as a de Bruijn sequence over SYMBOLS so that every WINDOW-long run of symbols
+# occurs exactly once: seeing the visible window therefore identifies the exact
+# stop. No number or float is ever exposed -- only symbols.
+SYMBOLS = [
+    "🍒",
+    "🍋",
+    "🔔",
+    "🍉",
+    "🍇",
+    "⭐",
+    "7️⃣",
+    "💎",
+    "🂡",
+    "🂱",
+    "🃁",
+    "🃑",
+    "🍀",
+    "👑",
+    "🪙",
+    "🎰",
+]  # 16 symbols
+WINDOW = 3  # rows visible per reel
+REELS = 5  # reels per spin
+
+
+def _de_bruijn(k: int, n: int) -> list[int]:
+    a = [0] * k * n
+    seq: list[int] = []
+
+    def db(t: int, p: int) -> None:
+        if t > n:
+            if n % p == 0:
+                seq.extend(a[1 : p + 1])
+        else:
+            a[t] = a[t - p]
+            db(t + 1, p)
+            for j in range(a[t - p] + 1, k):
+                a[t] = j
+                db(t + 1, t)
+
+    db(1, 1)
+    return seq
+
+
+# STRIP is a sequence of symbol indices; len == len(SYMBOLS) ** WINDOW (a power of
+# two when len(SYMBOLS) is), so `rng.next() % STRIP_LEN` is an unbiased stop index.
+_STRIP_IDX = _de_bruijn(len(SYMBOLS), WINDOW)
+STRIP = [SYMBOLS[i] for i in _STRIP_IDX]
+STRIP_LEN = len(STRIP)  # 16**3 = 4096 virtual stops
+STRIP_BITS = STRIP_LEN.bit_length() - 1  # 12 bits; requires len(SYMBOLS) a power of 2
+assert (1 << STRIP_BITS) == STRIP_LEN, "len(SYMBOLS) must be a power of two"
+
+# Paytable: three-of-a-kind on the centre payline, tuned for ~8% house edge.
+PAYOUTS = {
+    "🍒": 5,
+    "🍋": 5,
+    "🔔": 8,
+    "🍉": 8,
+    "🍇": 10,
+    "⭐": 15,
+    "7️⃣": 40,
+    "💎": 60,
+    "🂡": 10,
+    "🂱": 10,
+    "🃁": 10,
+    "🃑": 10,
+    "🍀": 20,
+    "👑": 25,
+    "🪙": 8,
+    "🎰": 100,
+}
 SPIN_COST = 100  # cents
 TABLE_LIMIT = 500_000  # cents, €5,000
 START_BALANCE = 10_000  # cents, €100
@@ -35,7 +108,9 @@ class HouseRNG:
         s1 ^= s0
         s1 ^= s0 >> 26
         self.s1 = s1
-        return (self.s0 + self.s1) & MASK
+        # Plain xorshift128 output (no "+"): every output bit is linear in the
+        # state, so z3 can invert it. shortcut: linear generator, not secure, keep for CTF only
+        return s1
 
 
 class Session:
@@ -59,6 +134,12 @@ def get_session(session_id: str) -> Session:
     return session
 
 
+@app.get("/api/strip")
+def strip():
+    # The reel strip is public, like the glass on a cabinet.
+    return {"symbols": SYMBOLS, "strip": STRIP, "window": WINDOW, "reels": REELS}
+
+
 @app.post("/api/session")
 def create_session():
     session_id = uuid.uuid4().hex
@@ -74,12 +155,23 @@ def spin(session_id: str):
         if s.balance < SPIN_COST:
             raise HTTPException(400, "insufficient balance")
         s.balance -= SPIN_COST
-        reels = [STRIP[s.rng.next() >> 60] for _ in range(3)]
+
+        # One draw per reel picks a stop; the player sees a WINDOW-high column.
+        # Use the HIGH bits of the draw for the stop index.
+        windows = []
+        centre = []
+        for _ in range(REELS):
+            stop = s.rng.next() >> (64 - STRIP_BITS)
+            col = [STRIP[(stop + row) % STRIP_LEN] for row in range(WINDOW)]
+            windows.append(col)
+            centre.append(col[WINDOW // 2])
+
         win = 0
-        if reels[0] == reels[1] == reels[2]:
-            win = SPIN_COST * PAYOUTS[reels[0]]
+        if len(set(centre)) == 1:
+            win = SPIN_COST * PAYOUTS[centre[0]]
             s.balance += win
-        return {"reels": reels, "win": win, "balance": s.balance}
+        # `windows` is what a cabinet shows: REELS columns of WINDOW symbols each.
+        return {"reels": windows, "win": win, "balance": s.balance}
 
 
 @app.post("/api/roulette/{session_id}")
