@@ -1,5 +1,6 @@
 import {
   isRouteErrorResponse,
+  Link,
   Links,
   Meta,
   Outlet,
@@ -9,6 +10,7 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { SessionProvider, useSession } from "./session";
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -41,8 +43,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+function Balance() {
+  const { session } = useSession();
+  return (
+    <span className="rounded-full bg-green-600 px-4 py-1 font-semibold text-white">
+      {session ? `€${(session.balance / 100).toFixed(2)}` : "…"}
+    </span>
+  );
+}
+
 export default function App() {
-  return <Outlet />;
+  return (
+    <SessionProvider>
+      <header className="grid grid-cols-3 items-center gap-4 border-b border-gray-200 p-4 dark:border-gray-800">
+        <div>
+          <Link
+            to="/vip"
+            className="rounded-lg bg-gray-900 px-4 py-2 text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300"
+          >
+            VIP section
+          </Link>
+        </div>
+        <h1 className="text-center text-2xl font-bold">
+          <Link to="/">Casino</Link>
+        </h1>
+        <div className="flex justify-end">
+          <Balance />
+        </div>
+      </header>
+      <Outlet />
+    </SessionProvider>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
