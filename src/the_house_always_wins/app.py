@@ -192,7 +192,7 @@ def place_roulette_bet(session_id: str, body: RouletteBetRequest):
         return {"pocket": pocket, "won": won, "balance": session.balance_cents}
 
 
-@app.get("/vip")
+@app.get("/api/vip/{session_id}")
 def get_vip_flag(session_id: str):
     """Return the flag once the session's balance reaches the VIP threshold.
 

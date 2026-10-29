@@ -104,6 +104,6 @@ uv run --with z3-solver python scripts/exploit_z3.py http://127.0.0.1:8000
 4. **Model it in z3** (`recover_state`). Use two symbolic 64-bit words, step them with a z3 copy of the generator and add `Extract(63, 52, out) == stop` for every draw. The pitfall: Python's `>>` on a z3 `BitVec` is an _arithmetic_ shift, so the right shifts must use `LShR`.
 5. **Clone the generator.** Take the model's `s0`, `s1` and fast-forward a local copy past the 15 draws the slot already used.
 6. **Predict the roulette.** For each bet, draw once and skip `out & 3` bounce draws, then the pocket is `(next() >> 32) % 37`. Bet `min(table limit, balance)` on that pocket.
-7. **Repeat** until the balance reaches €1,000,000, then fetch `/vip` for the flag.
+7. **Repeat** until the balance reaches €1,000,000, then fetch `/api/vip/{session_id}` for the flag.
 
 Any request that touches the session's generator between the spins and the bets (another spin, for example) shifts the stream. The local clone has to replay every draw the server makes, in order.
