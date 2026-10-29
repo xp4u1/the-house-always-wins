@@ -9,8 +9,10 @@ live in `symbols`, and the random number generator lives in
 import os
 import threading
 import uuid
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StrictInt
 
 from the_house_always_wins.payout import spin_payout_cents
@@ -211,3 +213,8 @@ def get_vip_flag(session_id: str):
         if session.balance_cents < FLAG_THRESHOLD_CENTS:
             raise HTTPException(403, "VIP only: reach €1,000,000")
         return {"flag": FLAG}
+
+
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend" / "build" / "client"
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
