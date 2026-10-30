@@ -15,4 +15,4 @@ COPY src ./src
 RUN uv sync --locked --no-dev
 COPY --from=frontend-build /app/frontend/build/client ./frontend/build/client
 EXPOSE 8000
-CMD ["uvicorn", "the_house_always_wins.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["the-house-always-wins"]
