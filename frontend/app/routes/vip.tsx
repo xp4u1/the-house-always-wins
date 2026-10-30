@@ -22,16 +22,22 @@ export default function Vip() {
         setStatus({ state: "open", flag });
       })
       .catch(() =>
-        setStatus({ state: "error", message: "Could not reach the server." }),
+        setStatus({ state: "error", message: "Could not reach the server." })
       );
   }, [sessionId]);
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
       <h1 className="text-4xl font-bold">VIP Section</h1>
-      {status.state === "loading" && <p className="text-lg">Checking your balance...</p>}
-      {status.state === "open" && <p className="text-lg font-semibold">{status.flag}</p>}
-      {status.state === "error" && <p className="text-lg text-red-600">{status.message}</p>}
+      {status.state === "loading" && (
+        <p className="text-lg">Checking your balance...</p>
+      )}
+      {status.state === "open" && (
+        <p className="text-lg font-semibold">{status.flag}</p>
+      )}
+      {status.state === "error" && (
+        <p className="text-lg text-red-600">{status.message}</p>
+      )}
     </main>
   );
 }

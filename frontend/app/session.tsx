@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 const STORAGE_KEY = "casino-session";
 
@@ -36,7 +43,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // A cached session is kept only if the server still knows it; its balance is the server's.
     const restore = async (saved: Session) => {
-      const res = await fetch(`/api/balance/${encodeURIComponent(saved.session_id)}`);
+      const res = await fetch(
+        `/api/balance/${encodeURIComponent(saved.session_id)}`
+      );
       if (!res.ok) return null;
       const { balance } = (await res.json()) as { balance: number };
       return { ...saved, balance };
@@ -61,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setBalance: (balance: number) =>
         setSession((current) => current && { ...current, balance }),
     }),
-    [session],
+    [session]
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;
@@ -69,6 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export function useSession() {
   const context = useContext(SessionContext);
-  if (!context) throw new Error("useSession must be used inside SessionProvider");
+  if (!context)
+    throw new Error("useSession must be used inside SessionProvider");
   return context;
 }

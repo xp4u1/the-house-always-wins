@@ -40,7 +40,7 @@ export default function Roulette() {
     if (!spinning) return;
     const timer = setInterval(
       () => setFake(Math.floor(Math.random() * POCKETS.length)),
-      TICK_MS,
+      TICK_MS
     );
     return () => clearInterval(timer);
   }, [spinning]);
@@ -85,7 +85,9 @@ export default function Roulette() {
       </p>
 
       <div
-        className={`grid size-32 place-items-center rounded-full border-8 border-yellow-500 text-4xl font-bold text-white shadow-inner ${shownPocket === undefined ? "bg-gray-500" : pocketColor(shownPocket)} ${spinning ? "animate-pulse" : ""}`}
+        className={`grid size-32 place-items-center rounded-full border-8 border-yellow-500 text-4xl font-bold text-white shadow-inner ${
+          shownPocket === undefined ? "bg-gray-500" : pocketColor(shownPocket)
+        } ${spinning ? "animate-pulse" : ""}`}
       >
         {shownPocket ?? "–"}
       </div>
@@ -96,7 +98,9 @@ export default function Roulette() {
             key={pocket}
             onClick={() => setPicked(pocket)}
             disabled={spinning}
-            className={`grid size-10 cursor-pointer place-items-center rounded text-white disabled:cursor-not-allowed disabled:opacity-50 ${pocketColor(pocket)} ${picked === pocket ? "ring-4 ring-yellow-400" : ""}`}
+            className={`grid size-10 cursor-pointer place-items-center rounded text-white disabled:cursor-not-allowed disabled:opacity-50 ${pocketColor(
+              pocket
+            )} ${picked === pocket ? "ring-4 ring-yellow-400" : ""}`}
           >
             {pocket}
           </button>

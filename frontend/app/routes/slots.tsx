@@ -31,8 +31,8 @@ function randomColumns({ symbols, window, reels }: StripInfo) {
   return Array.from({ length: reels }, () =>
     Array.from(
       { length: window },
-      () => symbols[Math.floor(Math.random() * symbols.length)],
-    ),
+      () => symbols[Math.floor(Math.random() * symbols.length)]
+    )
   );
 }
 
@@ -66,13 +66,10 @@ export default function Slots() {
   useEffect(() => {
     if (!result) return;
     const timers = result.reels.map((_, index) =>
-      setTimeout(
-        () => {
-          setLanded(index + 1);
-          if (index === result.reels.length - 1) setSpinning(false);
-        },
-        (index + 1) * STOP_DELAY_MS,
-      ),
+      setTimeout(() => {
+        setLanded(index + 1);
+        if (index === result.reels.length - 1) setSpinning(false);
+      }, (index + 1) * STOP_DELAY_MS)
     );
     return () => timers.forEach(clearTimeout);
   }, [result]);
@@ -88,7 +85,7 @@ export default function Slots() {
         `/api/slot/${encodeURIComponent(session.session_id)}`,
         {
           method: "POST",
-        },
+        }
       );
       const body = await response.json();
       if (!response.ok) {
@@ -122,7 +119,11 @@ export default function Slots() {
               {shown(reel)?.map((symbol, row) => (
                 <div
                   key={row}
-                  className={`grid size-16 place-items-center rounded-lg text-3xl text-black shadow-inner sm:size-20 sm:text-4xl ${won?.[reel][row] ? "bg-yellow-300 ring-4 ring-yellow-500" : "bg-white"}`}
+                  className={`grid size-16 place-items-center rounded-lg text-3xl text-black shadow-inner sm:size-20 sm:text-4xl ${
+                    won?.[reel][row]
+                      ? "bg-yellow-300 ring-4 ring-yellow-500"
+                      : "bg-white"
+                  }`}
                 >
                   {symbol}
                 </div>
@@ -149,7 +150,9 @@ export default function Slots() {
             : "No win this time."
           : "Line up 3, 4 or 5 identical symbols in a row to win."}
       </p>
-      <p className={`h-7 text-red-600 ${message ? "" : "invisible"}`}>{message}</p>
+      <p className={`h-7 text-red-600 ${message ? "" : "invisible"}`}>
+        {message}
+      </p>
     </main>
   );
 }
