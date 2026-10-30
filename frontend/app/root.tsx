@@ -52,25 +52,31 @@ function Balance() {
   );
 }
 
+function Header() {
+  return (
+    <header className="grid grid-cols-3 items-center gap-4 border-b border-gray-200 p-4 dark:border-gray-800">
+      <div>
+        <Link
+          to="/vip"
+          className="rounded-lg bg-gray-900 px-4 py-2 text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300"
+        >
+          VIP section
+        </Link>
+      </div>
+      <h1 className="text-center text-2xl font-bold">
+        <Link to="/">Casino</Link>
+      </h1>
+      <div className="flex justify-end">
+        <Balance />
+      </div>
+    </header>
+  );
+}
+
 export default function App() {
   return (
     <SessionProvider>
-      <header className="grid grid-cols-3 items-center gap-4 border-b border-gray-200 p-4 dark:border-gray-800">
-        <div>
-          <Link
-            to="/vip"
-            className="rounded-lg bg-gray-900 px-4 py-2 text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300"
-          >
-            VIP section
-          </Link>
-        </div>
-        <h1 className="text-center text-2xl font-bold">
-          <Link to="/">Casino</Link>
-        </h1>
-        <div className="flex justify-end">
-          <Balance />
-        </div>
-      </header>
+      <Header />
       <Outlet />
     </SessionProvider>
   );
@@ -93,14 +99,17 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
-          <code>{stack}</code>
-        </pre>
-      )}
-    </main>
+    <SessionProvider>
+      <Header />
+      <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
+        <h1 className="text-4xl font-bold">{message}</h1>
+        <p className="text-lg">{details}</p>
+        {stack && (
+          <pre className="w-full p-4 overflow-x-auto">
+            <code>{stack}</code>
+          </pre>
+        )}
+      </main>
+    </SessionProvider>
   );
 }
