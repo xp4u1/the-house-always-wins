@@ -6,7 +6,7 @@ const buttonClass =
 export default function Home() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-8 p-4">
-      <h1 className="text-4xl font-bold">The House Always Wins</h1>
+      <h1 className="text-4xl font-bold">Pick a Table</h1>
       <div className="flex gap-4">
         <Link to="/slots" className={buttonClass}>
           Slots
