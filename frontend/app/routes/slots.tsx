@@ -142,11 +142,12 @@ export default function Slots() {
         {spinning ? "Spinning..." : "Spin"}
       </button>
 
-      <p className={`h-7 text-lg ${done ? "" : "invisible"}`}>
-        {result &&
-          (result.win > 0
+      <p className={`h-7 text-lg ${spinning ? "invisible" : ""}`}>
+        {result
+          ? result.win > 0
             ? `You win €${(result.win / 100).toFixed(2)}!`
-            : "No win this time.")}
+            : "No win this time."
+          : "Line up 3, 4 or 5 identical symbols in a row to win."}
       </p>
       <p className={`h-7 text-red-600 ${message ? "" : "invisible"}`}>{message}</p>
     </main>
