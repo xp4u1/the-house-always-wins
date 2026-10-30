@@ -94,7 +94,7 @@ def test_forced_top_payline_win_is_credited(session_id):
     )
     result = spin_reels(session_id)
     assert [column[0] for column in result["reels"]] == [SEVEN] * REEL_COUNT
-    assert result["win"] >= SPIN_COST_CENTS * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[5]
+    assert result["win"] >= SPIN_COST_CENTS * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[5] // 100
     assert result["balance"] == START_BALANCE_CENTS - SPIN_COST_CENTS + result["win"]
 
 

@@ -22,7 +22,7 @@ def reels_from_rows(top, middle, bottom):
 def test_paying_run_pays_symbol_payout_times_multiplier(run_length):
     symbols = [SEVEN] * run_length + [LEMON] * (5 - run_length)
     assert payline_payout_cents(symbols, STAKE) == (
-        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[run_length]
+        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[run_length] // 100
     )
 
 
@@ -40,7 +40,7 @@ def test_run_pays_wherever_it_starts(start, run_length):
     symbols = [LEMON] * start + [SEVEN] * run_length
     symbols += [CHERRY] * (5 - len(symbols))
     assert payline_payout_cents(symbols, STAKE) == (
-        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[run_length]
+        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[run_length] // 100
     )
 
 
@@ -60,7 +60,7 @@ def test_single_win_on_the_middle_payline():
         [LEMON, CHERRY, LEMON, SEVEN, SEVEN],
     )
     assert spin_payout_cents(reels, STAKE) == (
-        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[3]
+        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[3] // 100
     )
 
 
@@ -71,8 +71,8 @@ def test_simultaneous_wins_on_top_and_bottom_paylines_are_summed():
         [SEVEN] * 5,
     )
     assert spin_payout_cents(reels, STAKE) == (
-        STAKE * PAYOUTS[CHERRY] * MATCH_MULTIPLIERS[3]
-        + STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[5]
+        STAKE * PAYOUTS[CHERRY] * MATCH_MULTIPLIERS[3] // 100
+        + STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[5] // 100
     )
 
 
@@ -83,18 +83,18 @@ def test_all_three_paylines_win():
         [SEVEN] * 3 + [CHERRY] * 2,
     )
     assert spin_payout_cents(reels, STAKE) == (
-        STAKE * PAYOUTS[LEMON] * MATCH_MULTIPLIERS[3]
-        + STAKE * PAYOUTS[CHERRY] * MATCH_MULTIPLIERS[4]
-        + STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[3]
+        STAKE * PAYOUTS[LEMON] * MATCH_MULTIPLIERS[3] // 100
+        + STAKE * PAYOUTS[CHERRY] * MATCH_MULTIPLIERS[4] // 100
+        + STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[3] // 100
     )
 
 
 def test_each_payline_pays_once_for_its_longest_run():
     reels = reels_from_rows([SEVEN] * 5, [LEMON] * 5, [CHERRY] * 5)
     assert spin_payout_cents(reels, STAKE) == (
-        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[5]
-        + STAKE * PAYOUTS[LEMON] * MATCH_MULTIPLIERS[5]
-        + STAKE * PAYOUTS[CHERRY] * MATCH_MULTIPLIERS[5]
+        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[5] // 100
+        + STAKE * PAYOUTS[LEMON] * MATCH_MULTIPLIERS[5] // 100
+        + STAKE * PAYOUTS[CHERRY] * MATCH_MULTIPLIERS[5] // 100
     )
 
 

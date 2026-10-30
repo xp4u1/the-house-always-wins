@@ -4,14 +4,14 @@ The visible window has a top, middle and bottom row, and each row is a payline. 
 pays for its longest unbroken run of identical symbols, wherever it starts. Five reels can
 hold at most one run of three or more, so each payline pays at most once.
 
-Payouts are whole cents: stake * PAYOUTS[symbol] * MATCH_MULTIPLIERS[run length].
-With these multipliers the slot returns above 90% of the stake in the long run.
+Payouts are whole cents: stake * PAYOUTS[symbol] * MATCH_MULTIPLIERS[run length] // 100.
+With these multipliers the slot returns about 95% of the stake in the long run.
 """
 
 from the_house_always_wins.symbols import PAYOUTS, VISIBLE_ROWS_PER_REEL
 
-# Multiplier on the symbol's PAYOUTS value, keyed by the run length on a payline.
-MATCH_MULTIPLIERS = {3: 2, 4: 10, 5: 100}
+# Multiplier on the symbol's PAYOUTS value in hundredths (82 = 0.82x), keyed by run length.
+MATCH_MULTIPLIERS = {3: 82, 4: 410, 5: 4100}
 
 
 def payline_payout_cents(symbols: list[str], stake_cents: int) -> int:
@@ -31,7 +31,7 @@ def payline_payout_cents(symbols: list[str], stake_cents: int) -> int:
         if run_length > best_length:
             best_length, best_symbol = run_length, symbols[index]
     multiplier = MATCH_MULTIPLIERS.get(best_length, 0)
-    return stake_cents * PAYOUTS[best_symbol] * multiplier
+    return stake_cents * PAYOUTS[best_symbol] * multiplier // 100
 
 
 def spin_payout_cents(reel_columns: list[list[str]], stake_cents: int) -> int:
