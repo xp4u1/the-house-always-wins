@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
 import { useSession } from "../session";
 
-type RouletteResult = { pocket: number; won: boolean; balance: number; bet: number };
+type RouletteResult = {
+  pocket: number;
+  won: boolean;
+  balance: number;
+  bet: number;
+};
 
 // Same limits as the backend: stakes from 1 cent up to the table limit, pockets 0 to 36.
 const TABLE_LIMIT_CENTS = 500_000;
 const POCKETS = Array.from({ length: 37 }, (_, pocket) => pocket);
-const RED_POCKETS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+const RED_POCKETS = [
+  1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36,
+];
 // The backend pays 36 times the stake, stake included, so the profit is 35 times the stake.
 const PROFIT_MULTIPLIER = 35;
 // How often the ball flickers to a random pocket while the wheel spins.
@@ -22,7 +29,7 @@ function pocketColor(pocket: number) {
 export default function Roulette() {
   const { session, setBalance } = useSession();
   const [picked, setPicked] = useState<number | null>(null);
-  const [amount, setAmount] = useState("1.00");
+  const [amount, setAmount] = useState("10.00");
   const [fake, setFake] = useState(0);
   const [result, setResult] = useState<RouletteResult | null>(null);
   const [spinning, setSpinning] = useState(false);
@@ -125,7 +132,9 @@ export default function Roulette() {
             : "No win this time."
           : "Pick a number, set your bet and spin."}
       </p>
-      <p className={`h-7 text-red-600 ${message ? "" : "invisible"}`}>{message}</p>
+      <p className={`h-7 text-red-600 ${message ? "" : "invisible"}`}>
+        {message}
+      </p>
     </main>
   );
 }
