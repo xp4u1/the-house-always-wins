@@ -8,6 +8,24 @@ type SpinResult = { reels: string[][]; win: number; balance: number };
 const STOP_DELAY_MS = 400;
 // How often the fake symbols change while the reels spin.
 const TICK_MS = 80;
+// Same rule as the backend's payout.py: a payline pays from 3 equal symbols on.
+const MIN_PAYING_RUN = 3;
+
+// Mark every cell in a paying run of equal symbols, wherever the run starts.
+function winningCells(reels: string[][]) {
+  const won = reels.map((column) => column.map(() => false));
+  for (let row = 0; row < reels[0].length; row++) {
+    let start = 0;
+    for (let reel = 1; reel <= reels.length; reel++) {
+      if (reel === reels.length || reels[reel][row] !== reels[start][row]) {
+        if (reel - start >= MIN_PAYING_RUN)
+          for (let i = start; i < reel; i++) won[i][row] = true;
+        start = reel;
+      }
+    }
+  }
+  return won;
+}
 
 function randomColumns({ symbols, window, reels }: StripInfo) {
   return Array.from({ length: reels }, () =>
@@ -89,6 +107,7 @@ export default function Slots() {
   const shown = (reel: number) =>
     result && reel < landed ? result.reels[reel] : fake[reel];
   const done = result !== null && !spinning;
+  const won = result && done ? winningCells(result.reels) : null;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-4">
@@ -103,7 +122,7 @@ export default function Slots() {
               {shown(reel)?.map((symbol, row) => (
                 <div
                   key={row}
-                  className="grid size-16 place-items-center rounded-lg bg-white text-3xl text-black shadow-inner sm:size-20 sm:text-4xl"
+                  className={`grid size-16 place-items-center rounded-lg text-3xl text-black shadow-inner sm:size-20 sm:text-4xl ${won?.[reel][row] ? "bg-yellow-300 ring-4 ring-yellow-500" : "bg-white"}`}
                 >
                   {symbol}
                 </div>

@@ -28,11 +28,20 @@ def test_paying_run_pays_symbol_payout_times_multiplier(run_length):
 
 @pytest.mark.parametrize("symbols", [
     [CHERRY, CHERRY, LEMON, CHERRY, LEMON],
-    [CHERRY, LEMON, CHERRY, CHERRY, CHERRY],
-    [LEMON, CHERRY, CHERRY, CHERRY, CHERRY],
+    [CHERRY, CHERRY, LEMON, CHERRY, CHERRY],
+    [LEMON, CHERRY, LEMON, CHERRY, LEMON],
 ])
-def test_runs_that_are_too_short_or_not_left_anchored_do_not_pay(symbols):
+def test_runs_that_are_too_short_do_not_pay(symbols):
     assert payline_payout_cents(symbols, STAKE) == 0
+
+
+@pytest.mark.parametrize("start, run_length", [(0, 3), (1, 3), (2, 3), (0, 4), (1, 4), (0, 5)])
+def test_run_pays_wherever_it_starts(start, run_length):
+    symbols = [LEMON] * start + [SEVEN] * run_length
+    symbols += [CHERRY] * (5 - len(symbols))
+    assert payline_payout_cents(symbols, STAKE) == (
+        STAKE * PAYOUTS[SEVEN] * MATCH_MULTIPLIERS[run_length]
+    )
 
 
 def test_spin_with_no_wins_pays_nothing():
