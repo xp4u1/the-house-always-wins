@@ -8,4 +8,9 @@ def main() -> None:
 
     Runs without auto-reload, so the process keeps its in-memory sessions.
     """
-    uvicorn.run("the_house_always_wins.app:app", reload=False)
+    uvicorn.run(
+        app="the_house_always_wins.app:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=False,
+    )
