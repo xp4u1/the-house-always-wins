@@ -117,6 +117,23 @@ def create_session():
     return {"session_id": session_id, "balance": START_BALANCE_CENTS}
 
 
+@app.get("/api/balance/{session_id}")
+def get_balance(session_id: str):
+    """Return the current balance of a session, so the client can check it is still valid.
+
+    Args:
+        session_id: The player's session id.
+
+    Returns:
+        A dict with the `balance` in cents.
+
+    Raises:
+        HTTPException: 404 if the session is unknown.
+    """
+    with session_lock:
+        return {"balance": get_session(session_id).balance_cents}
+
+
 @app.post("/api/slot/{session_id}")
 def spin_reels(session_id: str):
     """Spin the reels once and pay out every winning payline (top, middle, bottom).

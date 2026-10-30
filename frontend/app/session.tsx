@@ -34,14 +34,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // Runs only in the browser: the server render has no localStorage and no session yet.
   useEffect(() => {
+    // A cached session is kept only if the server still knows it; its balance is the server's.
+    const restore = async (saved: Session) => {
+      const res = await fetch(`/api/balance/${encodeURIComponent(saved.session_id)}`);
+      if (!res.ok) return null;
+      const { balance } = (await res.json()) as { balance: number };
+      return { ...saved, balance };
+    };
     const saved = loadSession();
-    if (saved) {
-      setSession(saved);
-      return;
-    }
-    fetch("/api/session", { method: "POST" })
-      .then((res) => res.json() as Promise<Session>)
-      .then(setSession)
+    (saved ? restore(saved).catch(() => null) : Promise.resolve(null))
+      .then(async (restored) => {
+        if (restored) return setSession(restored);
+        const res = await fetch("/api/session", { method: "POST" });
+        setSession((await res.json()) as Session);
+      })
       .catch(console.error);
   }, []);
 
