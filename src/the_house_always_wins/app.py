@@ -14,6 +14,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StrictInt
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from the_house_always_wins.payout import spin_payout_cents
 from the_house_always_wins.random_number_generator import HouseRNG
@@ -215,6 +216,18 @@ def get_vip_flag(session_id: str):
         return {"flag": FLAG}
 
 
+class SPAStaticFiles(StaticFiles):
+    """Serve the React SPA: unknown paths get `index.html` so the client router can handle them."""
+
+    async def get_response(self, path: str, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as error:
+            if error.status_code != 404 or path.startswith("api/"):
+                raise
+            return await super().get_response("index.html", scope)
+
+
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend" / "build" / "client"
 if FRONTEND_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+    app.mount("/", SPAStaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
